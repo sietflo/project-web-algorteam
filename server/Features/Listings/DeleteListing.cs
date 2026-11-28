@@ -23,7 +23,7 @@ public static class DeleteListing
 
         db.Listings.Remove(listing);
         await db.SaveChangesAsync(cancellationToken);
-
+        
         return TypedResults.NoContent();
     }
 }

@@ -1,6 +1,8 @@
 @page "/listings/{id:int}"
+@implements IAsyncDisposable
 @inject client.Services.ListingStateService StateService
-
+@inject IServiceProvider ServiceProvider
+@inject ListingStateService StateService
 @{
     var item = StateService.GetById(Id);
 }
@@ -109,11 +111,37 @@
     [Parameter]
     public int Id { get; set; }
 
+    private IDisposable? _subscription;
+    private client.Services.ListingHubClient? _hubClient;
+
     protected override async Task OnInitializedAsync()
     {
         await StateService.LoadItemsAsync();
+
+        _hubClient = ServiceProvider.GetService<client.Services.ListingHubClient>();
+        if (_hubClient is not null)
+        {
+            _subscription = _hubClient.OnListingUpdated<client.Services.ListingStateService.ListingApiDto>(updated =>
+            {
+                if (updated.Id == Id)
+                {
+                    StateService.ApplyLiveUpdate(updated);
+                    InvokeAsync(StateHasChanged);
+                }
+            });
+
+            await _hubClient.SubscribeAsync(Id);
+        }
     }
 
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_hubClient is not null)
+        {
+            await _hubClient.UnsubscribeAsync(Id);
+        }
+    }
     private static string StatusStyle(string status) => status == "Available"
         ? "background-color: #E2EFE7; color: #3A694B;"
         : "background-color: #F4F0E8; color: #666;";

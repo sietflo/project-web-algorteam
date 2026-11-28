@@ -213,9 +213,30 @@ public class ListingStateService
     }
 
     private void NotifyStateChanged() => OnChange?.Invoke();
+    public void ApplyLiveUpdate(ListingApiDto dto)
+    {
+        var index = Items.FindIndex(x => x.Id == dto.Id);
+        if (index >= 0)
+        {
+            var existing = Items[index];
+            var updated = MapToListingItem(dto);
+            updated.Location = existing.Location;
+            updated.Condition = existing.Condition;
+            updated.PickupNote = existing.PickupNote;
+            if (existing.ImageUrls.Count > 1 && updated.ImageUrls.Count <= 1)
+                updated.ImageUrls = existing.ImageUrls;
 
+            Items[index] = updated;
+        }
+        else
+        {
+            Items.Add(MapToListingItem(dto));
+        }
+
+        NotifyStateChanged();
+    }
     // DTO
-    private sealed record ListingApiDto(
+    public sealed record ListingApiDto(
         int Id,
         string Name,
         decimal Price,

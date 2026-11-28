@@ -85,4 +85,10 @@ builder.Services.AddScoped<ListingStateService>(sp =>
     new ListingStateService(CreateAuthorizedApiClient(sp, apiBaseUrl)));
 builder.Services.AddScoped<ProfileStateService>();
 
+builder.Services.AddScoped<IListingHubConnection>(sp =>
+{
+    var tokenProvider = sp.GetRequiredService<IAccessTokenProvider>();
+    return new SignalRListingHubConnection($"{apiBaseUrl}/hubs/listings", tokenProvider);
+});
+builder.Services.AddScoped<ListingHubClient>();
 await builder.Build().RunAsync();

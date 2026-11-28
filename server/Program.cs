@@ -32,6 +32,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             "6b99ada1-1ca0-4f7f-9a81-86cf13b17134",
             "api://6b99ada1-1ca0-4f7f-9a81-86cf13b17134"
         };
+        var existingOnMessageReceived = options.Events?.OnMessageReceived;
+        options.Events ??= new JwtBearerEvents();
+        options.Events.OnMessageReceived = async context =>
+        {
+            if (existingOnMessageReceived is not null)
+                await existingOnMessageReceived(context);
+
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments(server.Features.Listings.ListingsHub.HubPath))
+            {
+                context.Token = accessToken;
+            }
+        };
     },
     options => { builder.Configuration.Bind("AzureAd", options); });
 
@@ -52,6 +66,7 @@ builder.Services.AddAuthorizationBuilder()
 
 // Додаємо підтримку OpenAPI, ProblemDetails і валідації
 builder.Services.AddProblemDetails().AddValidation().AddOpenApi();
+builder.Services.AddSignalR();
 
 // Підключення PostgreSQL через Entity Framework Core
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -110,6 +125,7 @@ app.MapGet("/health", (ILogger<Program> log) =>
 
 // Оголошення: /api/listings
 app.MapListings();
+app.MapHub<server.Features.Listings.ListingsHub>(server.Features.Listings.ListingsHub.HubPath);
 
 logger.LogInformation("Сервер успішно запущений!");
 
