@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using server.Infrastructure;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +11,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+
+// OpenTelemetry and Azure Application Insights
+var applicationInsightsConnectionString =
+    Environment.GetEnvironmentVariable("APPLICATIONINSIGHTS_CONNECTION_STRING");
+
+var openTelemetry = builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing =>
+        tracing.AddSource(NearBuyTelemetry.SourceName));
+
+if (!string.IsNullOrWhiteSpace(applicationInsightsConnectionString))
+{
+    openTelemetry.UseAzureMonitor(options =>
+    {
+        options.ConnectionString = applicationInsightsConnectionString;
+    });
+}
 
 // 2. Конфігурація CORS (дозволяємо запити від Blazor WASM)
 builder.Services.AddCors(options =>
@@ -88,7 +106,7 @@ if (app.Environment.IsDevelopment())
 
 // Логер для відслідковування старту сервера
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
-logger.LogInformation("Ініціалізація сервера NearBuy API...");
+TelemetryLog.ServerInitializing(logger);
 
 // Настройка HTTP-пайплайна
 // Лог кожного запиту: метод, шлях, код і тривалість
@@ -118,7 +136,7 @@ app.UseAuthorization();
 // Базовий ендпойнт для Health Check + логування (залишаємо відкритим)
 app.MapGet("/health", (ILogger<Program> log) =>
 {
-    log.LogInformation("Перевірка стану сервера: Health check викликаний.");
+    TelemetryLog.HealthCheckRequested(log);
     return Results.Ok(new { Status = "Healthy", Timestamp = DateTime.UtcNow });
 })
 .WithName("HealthCheck");
@@ -127,7 +145,7 @@ app.MapGet("/health", (ILogger<Program> log) =>
 app.MapListings();
 app.MapHub<server.Features.Listings.ListingsHub>(server.Features.Listings.ListingsHub.HubPath);
 
-logger.LogInformation("Сервер успішно запущений!");
+TelemetryLog.ServerConfigured(logger);
 
 app.Run();
 

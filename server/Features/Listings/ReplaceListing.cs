@@ -1,7 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using server.Infrastructure;
 using DbListingStatus = server.Entities.ListingStatus;
 using Microsoft.AspNetCore.SignalR;
+
 namespace server.Features.Listings;
 
 public static class ReplaceListing
@@ -16,6 +18,7 @@ public static class ReplaceListing
         CreateListingRequest request,
         AppDbContext db,
         IHubContext<ListingsHub> hubContext,
+        ILogger<ListingsHub> logger,
         CancellationToken cancellationToken)
     {
         var listing = await db.Listings
@@ -86,9 +89,25 @@ public static class ReplaceListing
             request.Status,
             listing.Category?.Name ?? "Home & Garden"
         );
-        await hubContext.Clients
-            .Groups(ListingsHub.GroupName(id))
-            .SendAsync("ListingUpdated", updatedResponse, cancellationToken);
+
+        var groupName = ListingsHub.GroupName(id);
+
+        using (var activity = NearBuyTelemetry.ActivitySource
+            .StartActivity("SignalR.Broadcast", ActivityKind.Internal))
+        {
+            activity?.SetTag("listing.id", id);
+            activity?.SetTag("signalr.group", groupName);
+
+            await hubContext.Clients
+                .Groups(groupName)
+                .SendAsync("ListingUpdated", updatedResponse, cancellationToken);
+
+            TelemetryLog.ListingBroadcastCompleted(
+                logger,
+                id,
+                groupName);
+        }
+
         return TypedResults.NoContent();
     }
 }
