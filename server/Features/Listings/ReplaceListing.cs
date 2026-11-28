@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using server.Infrastructure;
 using DbListingStatus = server.Entities.ListingStatus;
-
+using Microsoft.AspNetCore.SignalR;
 namespace server.Features.Listings;
 
 public static class ReplaceListing
@@ -15,6 +15,7 @@ public static class ReplaceListing
         int id,
         CreateListingRequest request,
         AppDbContext db,
+        IHubContext<ListingsHub> hubContext,
         CancellationToken cancellationToken)
     {
         var listing = await db.Listings
@@ -73,6 +74,21 @@ public static class ReplaceListing
 
         await db.SaveChangesAsync(cancellationToken);
 
+        var updatedResponse = new ListingResponse(
+            listing.Id,
+            listing.Title,
+            listing.Price,
+            listing.Description,
+            request.Image ?? "",
+            $"Posted {listing.CreatedAtUtc:yyyy-MM-dd}",
+            listing.Views,
+            listing.Inquiries,
+            request.Status,
+            listing.Category?.Name ?? "Home & Garden"
+        );
+        await hubContext.Clients
+            .Groups(ListingsHub.GroupName(id))
+            .SendAsync("ListingUpdated", updatedResponse, cancellationToken);
         return TypedResults.NoContent();
     }
 }

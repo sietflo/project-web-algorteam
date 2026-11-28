@@ -36,6 +36,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.DefaultAuthenticateScheme = TestScheme;
                 options.DefaultChallengeScheme = TestScheme;
                 options.DefaultScheme = TestScheme;
+                
             });
 
             services.AddAuthentication()
@@ -57,7 +58,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                         ValidateLifetime = true,
                         RoleClaimType = ClaimTypes.Role
                     };
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            var accessToken = context.Request.Query["access_token"];
+                            if (!string.IsNullOrEmpty(accessToken) &&
+                                context.HttpContext.Request.Path.StartsWithSegments("/hubs/listings"))
+                            {
+                                context.Token = accessToken;
+                            }
+                            return Task.CompletedTask;
+                        }
+                    };
                 });
+            
         });
     }
     // default client
