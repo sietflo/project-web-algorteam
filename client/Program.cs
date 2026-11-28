@@ -25,7 +25,7 @@ builder.Services.AddMsalAuthentication(options =>
 
     options.ProviderOptions.DefaultAccessTokenScopes.Add(
         "api://6b99ada1-1ca0-4f7f-9a81-86cf13b17134/access_as_user");
-
+    options.ProviderOptions.LoginMode = "redirect";
     options.UserOptions.RoleClaim = "roles";
 });
 
@@ -61,9 +61,28 @@ builder.Services.AddScoped<ProfileApiService>(sp =>
     });
 });
 
+HttpClient CreateAuthorizedApiClient(IServiceProvider sp, string baseUrl)
+{
+    var handler = sp.GetRequiredService<AuthorizationMessageHandler>()
+        .ConfigureHandler(
+            authorizedUrls: new[] { baseUrl },
+            scopes: new[] { "api://6b99ada1-1ca0-4f7f-9a81-86cf13b17134/access_as_user" }
+        );
+
+    handler.InnerHandler = new HttpClientHandler();
+
+    return new HttpClient(handler)
+    {
+        BaseAddress = new Uri(baseUrl)
+    };
+}
+
 builder.Services.AddMudServices();
 
-builder.Services.AddScoped<ListingStateService>();
+var apiBaseUrl = profileApiBaseUrl ?? "http://localhost:5127";
+
+builder.Services.AddScoped<ListingStateService>(sp =>
+    new ListingStateService(CreateAuthorizedApiClient(sp, apiBaseUrl)));
 builder.Services.AddScoped<ProfileStateService>();
 
 await builder.Build().RunAsync();

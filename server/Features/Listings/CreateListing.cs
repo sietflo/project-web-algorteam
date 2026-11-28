@@ -10,7 +10,8 @@ public sealed record CreateListingRequest(
     [property: Range(0, 100000)] decimal Price,
     [property: StringLength(500)] string? Description,
     [property: StringLength(200)] string? Image,
-    [property: EnumDataType(typeof(ListingStatus))] ListingStatus Status);
+    [property: EnumDataType(typeof(ListingStatus))] ListingStatus Status,
+    [property: StringLength(50)] string? Category = null);
 
 public static class CreateListing
 {
@@ -37,14 +38,23 @@ public static class CreateListing
         var user = await db.Users
             .FirstOrDefaultAsync(u => u.Email == "maya@example.com", cancellationToken);
 
-        var category = await db.Categories
-            .FirstOrDefaultAsync(c => c.Name == "Home & Garden", cancellationToken);
-
-        if (user is null || category is null)
+        if (user is null)
         {
-            return TypedResults.Problem(
-                "Default user or category was not found.",
-                statusCode: 409);
+            return TypedResults.Problem("Default user was not found.", statusCode: 409);
+        }
+
+        var categoryName = string.IsNullOrWhiteSpace(request.Category)
+            ? "Home & Garden"
+            : request.Category.Trim();
+
+        var category = await db.Categories
+            .FirstOrDefaultAsync(c => c.Name == categoryName, cancellationToken);
+
+        if (category is null)
+        {
+            category = new server.Entities.Category { Name = categoryName };
+            db.Categories.Add(category);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         var listing = new DbListing

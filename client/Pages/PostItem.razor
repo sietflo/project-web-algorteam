@@ -1,0 +1,154 @@
+@page "/post-item"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject client.Services.ListingStateService StateService
+@inject NavigationManager Navigation
+
+<PageTitle>Post an Item - NearBuy</PageTitle>
+
+<div style="max-width: 720px; margin: 0 auto; padding-top: 40px; padding-bottom: 64px;" class="px-4">
+    <MudPaper Elevation="2" Class="pa-6 pa-sm-8" Style="border-radius: 24px;">
+        <MudText Typo="Typo.h4" Style="font-weight: 800; color: #1E1E1E;" Class="mb-1">
+            Post a New Item
+        </MudText>
+        <MudText Typo="Typo.body2" Style="color: #666;" Class="mb-6">
+            Fill in the details so neighbors can easily find and pick up your item.
+        </MudText>
+
+        @if (!string.IsNullOrEmpty(StateService.ErrorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4">@StateService.ErrorMessage</MudAlert>
+        }
+
+        <EditForm Model="@model" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+
+            <MudText Typo="Typo.subtitle2" Style="font-weight: 600; color: #333;" Class="mb-2">
+                Category
+            </MudText>
+            <div class="d-flex flex-wrap gap-2 mb-5">
+                @foreach (var cat in categories)
+                {
+                    <MudChip T="string"
+                             OnClick="() => model.Category = cat"
+                             Style="@GetCategoryStyle(cat)"
+                             Class="px-4">
+                        @cat
+                    </MudChip>
+                }
+            </div>
+
+            <MudGrid>
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="model.Title"
+                                  Label="Title"
+                                  Variant="Variant.Outlined"
+                                  Required="true"
+                                  MaxLength="80"
+                                  Placeholder="e.g. Vintage Oak Chair" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField @bind-Value="model.Price"
+                                     Label="Price ($)"
+                                     Variant="Variant.Outlined"
+                                     Required="true"
+                                     Min="0m"
+                                     Max="100000m" />
+                </MudItem>
+            </MudGrid>
+
+            <MudGrid Class="mt-2">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.Location"
+                                  Label="Neighborhood / Location"
+                                  Variant="Variant.Outlined"
+                                  Placeholder="e.g. North Park, San Diego" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="model.Condition"
+                                  Label="Condition"
+                                  Variant="Variant.Outlined"
+                                  Placeholder="e.g. Good vintage condition" />
+                </MudItem>
+            </MudGrid>
+
+            <MudTextField @bind-Value="model.Description"
+                          Label="Description"
+                          Variant="Variant.Outlined"
+                          Lines="4"
+                          MaxLength="500"
+                          Placeholder="Describe materials, dimensions, age, or any flaws..."
+                          Class="mt-4" />
+
+            <MudTextField @bind-Value="model.PickupNote"
+                          Label="Pickup Note"
+                          Variant="Variant.Outlined"
+                          Placeholder="e.g. Local pickup preferred. Happy to help load it."
+                          Class="mt-4" />
+
+            <MudTextField @bind-Value="imageUrlsRaw"
+                          Label="Image URLs (comma or new-line separated)"
+                          Variant="Variant.Outlined"
+                          Lines="2"
+                          Placeholder="https://images.unsplash.com/..."
+                          Class="mt-4 mb-6" />
+
+            <div class="d-flex justify-end gap-3">
+                <MudButton Variant="Variant.Outlined"
+                           Href="/"
+                           Disabled="@isSubmitting"
+                           Style="border-radius: 20px; text-transform: none; padding: 8px 20px;">
+                    Cancel
+                </MudButton>
+
+                <MudButton ButtonType="ButtonType.Submit"
+                           Variant="Variant.Filled"
+                           Disabled="@isSubmitting"
+                           Style="background-color: #DE5844; color: white; border-radius: 20px; text-transform: none; font-weight: 600; padding: 8px 24px;">
+                    @(isSubmitting ? "Publishing..." : "Publish Listing")
+                </MudButton>
+            </div>
+        </EditForm>
+    </MudPaper>
+</div>
+
+@code {
+    private readonly List<string> categories = new()
+    {
+        "Electronics", "Books", "Furniture", "Clothing", "Home & Garden", "Toys", "Food", "Others"
+    };
+
+    private ListingItem model = new()
+    {
+        Category = "",
+        Location = "",
+        Condition = "",
+        PickupNote = ""
+    };
+
+    private string imageUrlsRaw = string.Empty;
+    private bool isSubmitting = false;
+
+    private string GetCategoryStyle(string cat) =>
+        model.Category == cat
+            ? "background-color: #2D2B2A; color: white; font-weight: 600;"
+            : "background-color: #F5F2EC; color: #555; border: 1px solid #E5E0D8;";
+
+    private async Task HandleSubmit()
+    {
+        isSubmitting = true;
+        StateService.ErrorMessage = null;
+
+        model.ImageUrls = imageUrlsRaw
+            .Split(new[] { ',', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        var success = await StateService.AddItemAsync(model);
+        isSubmitting = false;
+
+        if (success)
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+}
