@@ -3,6 +3,8 @@
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.WebAssembly.Authentication
 @inject client.Services.ListingStateService StateService
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -98,8 +100,17 @@
         NavManager.NavigateTo("/");
     }
 
-    private void Logout()
-    {
-        NavManager.NavigateToLogout("authentication/logout");
-    }
+    private async Task Logout()
+{
+    await JS.InvokeVoidAsync("eval", """
+        Object.keys(sessionStorage)
+            .filter(k => k.includes('85b29288-c033-4ba4-abff-e6fb49a2ee6e') || k.startsWith('msal.'))
+            .forEach(k => sessionStorage.removeItem(k));
+        Object.keys(localStorage)
+            .filter(k => k.includes('85b29288-c033-4ba4-abff-e6fb49a2ee6e') || k.startsWith('msal.'))
+            .forEach(k => localStorage.removeItem(k));
+    """);
+
+    Navigation.NavigateTo("/", forceLoad: true);
+}
 }

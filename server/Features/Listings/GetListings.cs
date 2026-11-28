@@ -15,6 +15,7 @@ public static class GetListings
         var listings = await db.Listings
             .AsNoTracking()
             .Include(l => l.Images)
+            .Include(l => l.Category)
             .OrderBy(l => l.Id)
             .ToListAsync(cancellationToken);
 
@@ -34,7 +35,8 @@ public static class GetListings
                 server.Entities.ListingStatus.Sold => ListingStatus.Sold,
                 server.Entities.ListingStatus.Archived => ListingStatus.Archived,
                 _ => ListingStatus.Active
-            }
+            },
+            l.Category?.Name ?? "Home & Garden"
         )).ToArray();
 
         return TypedResults.Ok(response);

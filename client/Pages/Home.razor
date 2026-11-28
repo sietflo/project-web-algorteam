@@ -46,7 +46,7 @@
                     </div>
 
                     <div style="background-color: #F6D268; padding: 24px; border-radius: 20px; color: #1E1E1E;">
-                        <div style="font-size: 26px; font-weight: 800; line-height: 1;">1.5 mi</div>
+                        <div style="font-size: 26px; font-weight: 800; line-height: 1;">700 m</div>
                         <div style="font-size: 12px; color: #333; line-height: 1.2; margin-top: 6px;">average distance to a great find</div>
                     </div>
                 </div>
@@ -88,6 +88,13 @@
                 <MudText Class="ml-4" Style="color: #666;">Loading fresh finds...</MudText>
             </div>
         }
+        else if (StateService.RequiresAuth)
+        {
+                <MudAlert Severity="Severity.Info" Class="my-4">
+                    Sign in with your university account to browse and post listings.
+                    <MudButton Href="authentication/login" Variant="Variant.Text" Color="Color.Primary">Sign In</MudButton>
+                </MudAlert>
+        }
         else if (!string.IsNullOrEmpty(StateService.ErrorMessage))
         {
             <div data-testid="error-state" class="py-8">
@@ -122,7 +129,7 @@
 
 @code {
     private string selectedCategory = "All";
-    private List<string> categories = new() { "All", "Electronics", "Books", "Furniture", "Clothing", "Home", "Toys" };
+    private List<string> categories = new() { "All", "Electronics", "Books", "Furniture", "Clothing", "Home & Garden", "Toys", "Food", "Others" };
 
     protected override async Task OnInitializedAsync()
     {
