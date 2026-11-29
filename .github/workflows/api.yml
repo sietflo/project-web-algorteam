@@ -91,13 +91,6 @@ jobs:
         uses: azure/cli@v2
         with:
           inlineScript: |
-            az containerapp registry set \
-              --name ${{ env.CONTAINER_APP_NAME }} \
-              --resource-group ${{ env.RESOURCE_GROUP }} \
-              --server ${{ env.ACR_LOGIN_SERVER }} \
-              --username "${{ secrets.ACR_USERNAME }}" \
-              --password "${{ secrets.ACR_PASSWORD }}"
-
             az containerapp secret set \
               --name ${{ env.CONTAINER_APP_NAME }} \
               --resource-group ${{ env.RESOURCE_GROUP }} \
