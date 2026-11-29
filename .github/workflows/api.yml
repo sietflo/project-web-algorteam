@@ -1,0 +1,110 @@
+name: Deploy Backend API to Azure Container Apps
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'server/**'
+      - 'server.Tests/**'
+      - '.github/workflows/api.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  ACR_NAME: acrnearbuy8862
+  ACR_LOGIN_SERVER: acrnearbuy8862.azurecr.io
+  RESOURCE_GROUP: rg-nearbuy-prod
+  CONTAINER_APP_NAME: api-nearbuy
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nearbuy_test
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: nearbuy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nearbuy_test -d nearbuy_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install EF Core tools
+        run: dotnet tool install --global dotnet-ef --version 10.*
+
+      - name: Restore server dependencies
+        run: dotnet restore server/server.csproj
+
+      - name: Apply database migrations
+        env:
+          ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=nearbuy_test;Username=nearbuy_test;Password=test_password"
+        run: dotnet ef database update --project server/server.csproj --startup-project server/server.csproj
+
+      - name: Run Server Unit & Integration Tests
+        env:
+          ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=nearbuy_test;Username=nearbuy_test;Password=test_password"
+        run: dotnet test server.Tests/server.Tests.csproj --configuration Release
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: server/Dockerfile
+          push: true
+          tags: |
+            ${{ env.ACR_LOGIN_SERVER }}/nearbuy-api:${{ github.sha }}
+            ${{ env.ACR_LOGIN_SERVER }}/nearbuy-api:latest
+
+      - name: Deploy to Azure Container Apps
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az containerapp registry set \
+              --name ${{ env.CONTAINER_APP_NAME }} \
+              --resource-group ${{ env.RESOURCE_GROUP }} \
+              --server ${{ env.ACR_LOGIN_SERVER }} \
+              --username "${{ secrets.ACR_USERNAME }}" \
+              --password "${{ secrets.ACR_PASSWORD }}"
+
+            az containerapp secret set \
+              --name ${{ env.CONTAINER_APP_NAME }} \
+              --resource-group ${{ env.RESOURCE_GROUP }} \
+              --secrets "pg-conn=${{ secrets.POSTGRES_CONNECTION_STRING }}"
+
+            az containerapp update \
+              --name ${{ env.CONTAINER_APP_NAME }} \
+              --resource-group ${{ env.RESOURCE_GROUP }} \
+              --image ${{ env.ACR_LOGIN_SERVER }}/nearbuy-api:${{ github.sha }} \
+              --set-env-vars "ASPNETCORE_ENVIRONMENT=Production" "ConnectionStrings__DefaultConnection=secretref:pg-conn"

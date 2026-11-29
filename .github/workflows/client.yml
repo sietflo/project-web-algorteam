@@ -1,0 +1,46 @@
+name: Deploy Blazor WASM Client to Azure Storage
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'client/**'
+      - 'client.Tests/**'
+      - '.github/workflows/client.yml'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  STORAGE_ACCOUNT: stnearbuy8862
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run Client Tests
+        run: dotnet test client.Tests/client.Tests.csproj --configuration Release
+
+      - name: Publish Blazor WASM
+        run: dotnet publish client/client.csproj -c Release -o ./publish-client
+
+      - name: Upload static files to Azure Storage ($web)
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az storage blob upload-batch \
+              --account-name ${{ env.STORAGE_ACCOUNT }} \
+              --account-key "${{ secrets.AZURE_STORAGE_KEY }}" \
+              --source ./publish-client/wwwroot \
+              --destination '$web' \
+              --overwrite

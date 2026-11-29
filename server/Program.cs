@@ -28,12 +28,15 @@ if (!string.IsNullOrWhiteSpace(applicationInsightsConnectionString))
     });
 }
 
-// 2. Конфігурація CORS (дозволяємо запити від Blazor WASM)
+// 2. Конфігурація CORS (дозволяємо запити від Blazor WASM: локально та в Azure)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
     {
-        policy.WithOrigins("http://localhost:5042", "https://localhost:7134") // Порти Blazor-клієнта (client/Properties/launchSettings.json)
+        policy.WithOrigins(
+                "http://localhost:5042",
+                "https://localhost:7134",
+                "https://stnearbuy8862.z28.web.core.windows.net")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -121,11 +124,11 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-if (!app.Environment.IsDevelopment())
+/*if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
-
+*/
 // Підключаємо правило CORS (обов'язково ДО UseAuthentication)
 app.UseCors("AllowBlazorClient");
 
