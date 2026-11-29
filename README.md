@@ -2,6 +2,10 @@
 
 A mini local marketplace where users can post, browse, and comment on secondhand or unused items — built as a university team web project.
 
+
+Frontend: https://stnearbuy8862.z28.web.core.windows.net/
+Backend (API health): https://api-nearbuy.jollyground-36c52779.francecentral.azurecontainerapps.io/health
+
 # What it does
 
 NearBuy lets people list items they want to sell (furniture, electronics, textbooks, anything) and lets others browse, search, and ask questions directly on the listing via comments — no messaging system, no accounts required just to browse.
@@ -13,7 +17,7 @@ Listings (home) — browse all active listings, filter by category, search by ke
 Listing detail — full item view (photos, price, description, seller, comments)  
 Post a listing — create a new listing (logged-in users)  
 My listings — manage your own posts: edit, delete, mark as sold  
-Login / Register — basic auth  
+Login / Register — basic auth via Entra ID
 
 # Branching workflow
 main — stable, demo-ready state  
