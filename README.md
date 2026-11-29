@@ -4,6 +4,7 @@ A mini local marketplace where users can post, browse, and comment on secondhand
 
 
 Frontend: https://stnearbuy8862.z28.web.core.windows.net/
+
 Backend (API health): https://api-nearbuy.jollyground-36c52779.francecentral.azurecontainerapps.io/health
 
 # What it does
