@@ -117,3 +117,11 @@ Run `dotnet test server.Tests` (Docker must be running).
 | Expired token | 401 | `ExpiredTokenTests.Request_with_expired_token_returns_401_Unauthorized` |
 | Scope without role, changing data | 403 | `RoleTests.Changing_data_without_role_returns_403_Forbidden` |
 | Scope and role | 200 / 201 | `RoundTripTests.A_listing_created_through_the_API_is_read_back_from_PostgreSQL` |
+
+# E2E tests
+
+Run `dotnet test E2E.Tests` (Docker must be running; the first run downloads Chromium).
+
+| Check | Test |
+|---|---|
+| A listing replaced through the API changes on an open page without a reload | `ListingLiveTests.A_replaced_listing_reaches_an_open_page_without_a_reload` |
