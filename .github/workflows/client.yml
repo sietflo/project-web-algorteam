@@ -19,6 +19,7 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,6 +31,11 @@ jobs:
 
       - name: Run Client Tests
         run: dotnet test client.Tests/client.Tests.csproj --configuration Release
+
+      - name: Write API address to appsettings.Production.json
+        env:
+          API_BASE: ${{ vars.API_BASE }}
+        run: echo "{\"ProfileApi\":{\"Enabled\":true,\"BaseUrl\":\"$API_BASE\"}}" > client/wwwroot/appsettings.Production.json
 
       - name: Publish Blazor WASM
         run: dotnet publish client/client.csproj -c Release -o ./publish-client
