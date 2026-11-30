@@ -6,6 +6,7 @@ on:
     paths:
       - 'server/**'
       - 'server.Tests/**'
+      - 'E2E.Tests/**'
       - '.github/workflows/api.yml'
   workflow_dispatch:
 
@@ -22,6 +23,7 @@ env:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: production
 
     services:
       postgres:
@@ -62,6 +64,9 @@ jobs:
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=nearbuy_test;Username=nearbuy_test;Password=test_password"
         run: dotnet test server.Tests/server.Tests.csproj --configuration Release
+
+      - name: Run E2E tests
+        run: dotnet test E2E.Tests/E2E.Tests.csproj --configuration Release
 
       - name: Azure Login (OIDC)
         uses: azure/login@v2
