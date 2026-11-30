@@ -29,14 +29,24 @@ if (!string.IsNullOrWhiteSpace(applicationInsightsConnectionString))
 }
 
 // 2. Конфігурація CORS (дозволяємо запити від Blazor WASM: локально та в Azure)
+var allowedOrigins = new List<string>
+{
+    "http://localhost:5042",
+    "https://localhost:7134",
+    "https://stnearbuy8862.z28.web.core.windows.net"
+};
+
+// e2e-тест віддає клієнт на вільному порту, тож його адресу задає налаштування ClientOrigin
+if (builder.Configuration["ClientOrigin"] is { Length: > 0 } clientOrigin)
+{
+    allowedOrigins.Add(clientOrigin);
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient", policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:5042",
-                "https://localhost:7134",
-                "https://stnearbuy8862.z28.web.core.windows.net")
+        policy.WithOrigins(allowedOrigins.ToArray())
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
