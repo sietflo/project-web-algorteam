@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using server.Infrastructure;
 using DbListing = server.Entities.Listing;
 using DbListingStatus = server.Entities.ListingStatus;
@@ -23,6 +26,7 @@ public static class CreateListing
     public static async Task<Results<CreatedAtRoute<ListingResponse>, ProblemHttpResult>> Handle(
         CreateListingRequest request,
         AppDbContext db,
+        ClaimsPrincipal principal,
         CancellationToken cancellationToken)
     {
         var exists = await db.Listings
@@ -35,12 +39,31 @@ public static class CreateListing
                 statusCode: 409);
         }
 
+        var email = principal.FindFirstValue("preferred_username")
+            ?? principal.FindFirstValue(ClaimTypes.Email)
+            ?? principal.FindFirstValue("email")
+            ?? principal.FindFirstValue(ClaimTypes.Upn)
+            ?? "maya@example.com";
+
         var user = await db.Users
-            .FirstOrDefaultAsync(u => u.Email == "maya@example.com", cancellationToken);
+            .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
         if (user is null)
         {
-            return TypedResults.Problem("Default user was not found.", statusCode: 409);
+            var displayName = principal.FindFirstValue("name")
+                ?? principal.FindFirstValue(ClaimTypes.Name)
+                ?? email.Split('@')[0];
+
+            user = new server.Entities.User
+            {
+                Name = displayName,
+                Email = email,
+                MemberSinceYear = DateTime.UtcNow.Year,
+                IsVerified = true
+            };
+
+            db.Users.Add(user);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         var categoryName = string.IsNullOrWhiteSpace(request.Category)
