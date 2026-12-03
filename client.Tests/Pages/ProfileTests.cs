@@ -23,7 +23,7 @@ public class ProfileTests
 
         context.Services.AddMudServices();
         context.Services.AddSingleton(profileState);
-
+        
         // Test configuration: use local data instead of real API
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

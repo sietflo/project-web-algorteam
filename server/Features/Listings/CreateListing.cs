@@ -14,7 +14,10 @@ public sealed record CreateListingRequest(
     [property: StringLength(500)] string? Description,
     [property: StringLength(200)] string? Image,
     [property: EnumDataType(typeof(ListingStatus))] ListingStatus Status,
-    [property: StringLength(50)] string? Category = null);
+    [property: StringLength(50)] string? Category = null,
+    [property: StringLength(100)] string? Location = null,
+    [property: StringLength(100)] string? Condition = null,
+    [property: StringLength(300)] string? PickupNote = null);
 
 public static class CreateListing
 {
@@ -58,6 +61,7 @@ public static class CreateListing
             {
                 Name = displayName,
                 Email = email,
+                Rating = 5.0,
                 MemberSinceYear = DateTime.UtcNow.Year,
                 IsVerified = true
             };
@@ -85,6 +89,9 @@ public static class CreateListing
             Title = request.Name,
             Price = request.Price,
             Description = request.Description ?? "",
+            Location = request.Location?.Trim() ?? "",
+            Condition = request.Condition?.Trim() ?? "",
+            PickupNote = request.PickupNote?.Trim() ?? "",
             Status = request.Status switch
             {
                 ListingStatus.Sold => DbListingStatus.Sold,
@@ -117,7 +124,12 @@ public static class CreateListing
             $"Posted {listing.CreatedAtUtc:yyyy-MM-dd}",
             listing.Views,
             listing.Inquiries,
-            request.Status
+            request.Status,
+            category.Name,
+            listing.Location,
+            listing.Condition,
+            listing.PickupNote,
+            new SellerDto(user.Id, user.Name, user.Rating, user.ItemsSoldCount, user.MemberSinceYear, user.IsVerified)
         );
 
         return TypedResults.CreatedAtRoute(
