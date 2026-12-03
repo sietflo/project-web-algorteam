@@ -6,6 +6,9 @@
 @inject client.Services.ProfileStateService ProfileState
 @inject client.Services.ProfileApiService ProfileApi
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthStateProvider
 @using MudBlazor
 @using System.Globalization
 
@@ -19,9 +22,8 @@
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
 
-            <MudAvatar Size="Size.Large">
-                <MudImage Src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120"
-                          Alt="Profile photo" />
+            <MudAvatar Size="Size.Large" Style="background-color: #DE5844; color: white; font-weight: 600;">
+                @(string.IsNullOrWhiteSpace(profileName) ? "U" : profileName[0].ToString().ToUpper())
             </MudAvatar>
 
             <MudStack Spacing="1">
@@ -34,7 +36,7 @@
                 </MudText>
 
                 <MudText Typo="Typo.body2">
-                    4.9 ★ · 18 items sold · Usually replies within an hour
+                    5.0 ★ · @SoldOnlyCount items sold · Usually replies within an hour
                 </MudText>
             </MudStack>
 
@@ -308,21 +310,61 @@
                                 Edit Listing
                             </MudText>
 
-                            <MudTextField T="string"
-                                          Label="Item Name"
-                                          @bind-Value="editedListingName"
-                                          Variant="Variant.Outlined" />
+                            <MudGrid>
+                                <MudItem xs="12" sm="8">
+                                    <MudTextField T="string"
+                                                  Label="Item Name"
+                                                  @bind-Value="editedListingName"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField T="decimal"
+                                                     Label="Price ($)"
+                                                     @bind-Value="editedListingPrice"
+                                                     Min="0.01m"
+                                                     Variant="Variant.Outlined" />
+                                </MudItem>
+                            </MudGrid>
 
-                            <MudNumericField T="decimal"
-                                             Label="Price ($)"
-                                             @bind-Value="editedListingPrice"
-                                             Min="0.01m"
-                                             Variant="Variant.Outlined" />
+                            <MudSelect T="string"
+                                       Label="Category"
+                                       @bind-Value="editedListingCategory"
+                                       Variant="Variant.Outlined">
+                                @foreach (var cat in new[] { "Electronics", "Books", "Furniture", "Clothing", "Home & Garden", "Toys", "Food", "Others" })
+                                {
+                                    <MudSelectItem Value="@cat">@cat</MudSelectItem>
+                                }
+                            </MudSelect>
+
+                            <MudGrid>
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField T="string"
+                                                  Label="Neighborhood / Location"
+                                                  @bind-Value="editedListingLocation"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="12" sm="6">
+                                    <MudTextField T="string"
+                                                  Label="Condition"
+                                                  @bind-Value="editedListingCondition"
+                                                  Variant="Variant.Outlined" />
+                                </MudItem>
+                            </MudGrid>
 
                             <MudTextField T="string"
                                           Label="Description"
                                           @bind-Value="editedListingDescription"
                                           Lines="4"
+                                          Variant="Variant.Outlined" />
+
+                            <MudTextField T="string"
+                                          Label="Pickup Note"
+                                          @bind-Value="editedListingPickupNote"
+                                          Variant="Variant.Outlined" />
+
+                            <MudTextField T="string"
+                                          Label="Image URL"
+                                          @bind-Value="editedListingImage"
                                           Variant="Variant.Outlined" />
 
                             @if (!string.IsNullOrEmpty(listingError))
@@ -665,10 +707,9 @@
 @code {
 
     // PROFILE
-
-    private string profileName = "Maya Rivera";
-    private string profileLocation = "North Park, San Diego";
-    private string memberSince = "2022";
+    private string profileName = "User";
+    private string profileLocation = "Lviv, Ukraine";
+    private string memberSince = DateTime.UtcNow.Year.ToString();
 
     private string editedName = "";
     private string editedLocation = "";
@@ -728,6 +769,10 @@
         public string Posted { get; set; } = "";
         public int Views { get; set; }
         public int Inquiries { get; set; }
+        public string Category { get; set; } = "Home & Garden";
+        public string Location { get; set; } = "";
+        public string Condition { get; set; } = "";
+        public string PickupNote { get; set; } = "";
         public ListingStatus Status { get; set; } = ListingStatus.Active;
     }
 
@@ -747,11 +792,36 @@
 
     private List<ProfileListing> listings = new();
 
-   
+
     protected override async Task OnInitializedAsync()
     {
-        var apiEnabled =
-            Configuration.GetValue<bool>("ProfileApi:Enabled");
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            if (user.Identity?.IsAuthenticated == true)
+            {
+                profileName = user.FindFirst("name")?.Value
+                    ?? user.FindFirst(ClaimTypes.Name)?.Value
+                    ?? user.Identity.Name
+                    ?? "User";
+
+                var email = user.FindFirst("preferred_username")?.Value
+                    ?? user.FindFirst(ClaimTypes.Email)?.Value
+                    ?? user.FindFirst("email")?.Value;
+
+                if (!string.IsNullOrWhiteSpace(email))
+                {
+                    profileLocation = email;
+                }
+            }
+        }
+        catch 
+        {
+            
+        }
+
+        var apiEnabled = Configuration.GetValue<bool>("ProfileApi:Enabled");
 
         if (!apiEnabled)
         {
@@ -792,6 +862,10 @@
             Posted = item.Posted,
             Views = item.Views,
             Inquiries = item.Inquiries,
+            Category = string.IsNullOrWhiteSpace(item.Category) ? "Home & Garden" : item.Category,
+            Location = item.Location,
+            Condition = item.Condition,
+            PickupNote = item.PickupNote,
             Status = item.Status switch
             {
                 client.Services.ProfileListingStatus.Sold
@@ -864,8 +938,11 @@
     private int ActiveCount =>
         listings.Count(x => x.Status == ListingStatus.Active);
 
+    private int SoldOnlyCount =>
+        listings.Count(x => x.Status == ListingStatus.Sold);
+
     private int SoldCount =>
-        12 + listings.Count(x => x.Status != ListingStatus.Active);
+        listings.Count(x => x.Status != ListingStatus.Active);
 
     private int FavoriteCount =>
         favorites.Count;
@@ -928,6 +1005,13 @@
         detailsListingId = null;
     }
 
+
+    private string editedListingCategory = "Home & Garden";
+    private string editedListingLocation = "";
+    private string editedListingCondition = "";
+    private string editedListingPickupNote = "";
+    private string editedListingImage = "";
+
     // EDIT LISTING
 
     private void OpenEditListing(int id)
@@ -944,6 +1028,11 @@
         editedListingName = item.Name;
         editedListingPrice = item.Price;
         editedListingDescription = item.Description;
+        editedListingCategory = string.IsNullOrWhiteSpace(item.Category) ? "Home & Garden" : item.Category;
+        editedListingLocation = item.Location;
+        editedListingCondition = item.Condition;
+        editedListingPickupNote = item.PickupNote;
+        editedListingImage = item.Image;
     }
 
     private async Task SaveListing()
@@ -972,6 +1061,11 @@
 
         var newName = editedListingName.Trim();
         var newDescription = (editedListingDescription ?? "").Trim();
+        var newCategory = string.IsNullOrWhiteSpace(editedListingCategory) ? "Home & Garden" : editedListingCategory.Trim();
+        var newLocation = (editedListingLocation ?? "").Trim();
+        var newCondition = (editedListingCondition ?? "").Trim();
+        var newPickupNote = (editedListingPickupNote ?? "").Trim();
+        var newImage = (editedListingImage ?? "").Trim();
 
         if (Configuration.GetValue<bool>("ProfileApi:Enabled"))
         {
@@ -983,7 +1077,11 @@
                     Name = newName,
                     Price = editedListingPrice,
                     Description = newDescription,
-                    Image = item.Image,
+                    Image = newImage,
+                    Category = newCategory,
+                    Location = newLocation,
+                    Condition = newCondition,
+                    PickupNote = newPickupNote,
                     Status = (client.Services.ProfileListingStatus)(int)item.Status
                 });
             }
@@ -997,6 +1095,11 @@
         item.Name = newName;
         item.Price = editedListingPrice;
         item.Description = newDescription;
+        item.Category = newCategory;
+        item.Location = newLocation;
+        item.Condition = newCondition;
+        item.PickupNote = newPickupNote;
+        item.Image = newImage;
 
         CancelEditListing();
     }

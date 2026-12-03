@@ -87,7 +87,10 @@ public class ListingStateService
                     "Archived" => 2,
                     _ => 0
                 },
-                Category: string.IsNullOrWhiteSpace(item.Category) ? "Home" : item.Category
+                Category: string.IsNullOrWhiteSpace(item.Category) ? "Home" : item.Category,
+                Location: item.Location,
+                Condition: item.Condition,
+                PickupNote: item.PickupNote
             );
 
             var response = await _http.PostAsJsonAsync("/api/listings", request);
@@ -165,9 +168,9 @@ public class ListingStateService
         Price = dto.Price,
         Description = dto.Description ?? string.Empty,
         Category = string.IsNullOrWhiteSpace(dto.Category) ? "Home" : dto.Category,
-        Location = "Campus Area",
-        Condition = "Good condition",
-        PickupNote = "Local pickup preferred.",
+        Location = string.IsNullOrWhiteSpace(dto.Location) ? "Campus Area" : dto.Location,
+        Condition = string.IsNullOrWhiteSpace(dto.Condition) ? "Good condition" : dto.Condition,
+        PickupNote = string.IsNullOrWhiteSpace(dto.PickupNote) ? "Local pickup preferred." : dto.PickupNote,
         Status = dto.Status switch
         {
             1 => "Sold",
@@ -177,21 +180,30 @@ public class ListingStateService
         ImageUrls = string.IsNullOrWhiteSpace(dto.Image)
             ? new List<string>()
             : new List<string> { dto.Image },
-        Seller = new Seller
-        {
-            Id = 101,
-            Name = "Campus Seller",
-            Rating = 4.9,
-            ItemsSoldCount = 12,
-            MemberSinceYear = 2024,
-            IsVerified = true
-        },
+        Seller = dto.Seller is not null
+            ? new Seller
+            {
+                Id = dto.Seller.Id,
+                Name = dto.Seller.Name,
+                Rating = dto.Seller.Rating,
+                ItemsSoldCount = dto.Seller.ItemsSoldCount,
+                MemberSinceYear = dto.Seller.MemberSinceYear,
+                IsVerified = dto.Seller.IsVerified
+            }
+            : new Seller
+            {
+                Id = 101,
+                Name = "Campus Seller",
+                Rating = 4.9,
+                ItemsSoldCount = 12,
+                MemberSinceYear = 2024,
+                IsVerified = true
+            },
         Details = new ItemDetails
         {
             PostedTimeAgo = dto.Posted ?? "Recently"
         }
     };
-
     private static List<ListingItem> GetMockItems() => new()
     {
         new ListingItem { Id = 1, Title = "Vintage Oak Chair", Price = 85, Category = "Furniture", Location = "North Park" },
@@ -236,6 +248,15 @@ public class ListingStateService
         NotifyStateChanged();
     }
     // DTO
+    // DTO
+    public sealed record SellerApiDto(
+        int Id,
+        string Name,
+        double Rating,
+        int ItemsSoldCount,
+        int MemberSinceYear,
+        bool IsVerified);
+
     public sealed record ListingApiDto(
         int Id,
         string Name,
@@ -246,7 +267,11 @@ public class ListingStateService
         int Views,
         int Inquiries,
         int Status,
-        string? Category);
+        string? Category,
+        string? Location = null,
+        string? Condition = null,
+        string? PickupNote = null,
+        SellerApiDto? Seller = null);
 
     private sealed record CreateListingApiRequest(
         string Name,
@@ -254,5 +279,8 @@ public class ListingStateService
         string? Description,
         string? Image,
         int Status,
-        string? Category);
+        string? Category,
+        string? Location = null,
+        string? Condition = null,
+        string? PickupNote = null);
 }

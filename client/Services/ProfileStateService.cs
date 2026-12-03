@@ -29,6 +29,10 @@ public class ProfileListing
     public string Posted { get; set; } = "";
     public int Views { get; set; }
     public int Inquiries { get; set; }
+    public string Category { get; set; } = "Home & Garden";
+    public string Location { get; set; } = "";
+    public string Condition { get; set; } = "";
+    public string PickupNote { get; set; } = "";
 
     public ProfileListingStatus Status { get; set; }
         = ProfileListingStatus.Active;

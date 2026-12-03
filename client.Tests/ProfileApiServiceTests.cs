@@ -73,7 +73,7 @@ public class ProfileApiServiceTests
         Assert.Equal(HttpMethod.Get, handler.LastMethod);
 
         Assert.Equal(
-            "http://localhost:5000/api/listings",
+            "http://localhost:5000/api/listings?mine=true",
             handler.LastRequestUri?.ToString());
     }
 

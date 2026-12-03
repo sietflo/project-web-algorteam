@@ -145,7 +145,8 @@
     {
         get
         {
-            var items = StateService.Items.AsEnumerable();
+            var items = StateService.Items
+                .Where(i => i.Status == "Available");
 
             if (!string.IsNullOrWhiteSpace(StateService.SearchQuery))
             {

@@ -1,5 +1,4 @@
-﻿using System.ComponentModel;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using server.Infrastructure;
 
 namespace server.Features.Listings;
@@ -20,6 +19,7 @@ public static class GetListing
             .AsNoTracking()
             .Include(l => l.Images)
             .Include(l => l.Category)
+            .Include(l => l.User)
             .FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
 
         if (listing is null)
@@ -42,7 +42,12 @@ public static class GetListing
                 server.Entities.ListingStatus.Archived => ListingStatus.Archived,
                 _ => ListingStatus.Active
             },
-            listing.Category?.Name ?? "Home & Garden"
+            listing.Category?.Name ?? "Home & Garden",
+            listing.Location,
+            listing.Condition,
+            listing.PickupNote,
+            listing.User is null ? null : new SellerDto(
+                listing.User.Id, listing.User.Name, listing.User.Rating, listing.User.ItemsSoldCount, listing.User.MemberSinceYear, listing.User.IsVerified)
         );
 
         return TypedResults.Ok(response);

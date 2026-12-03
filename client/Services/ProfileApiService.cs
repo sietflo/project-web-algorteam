@@ -19,11 +19,10 @@ namespace client.Services
         public async Task<List<ProfileListing>> GetListingsAsync()
         {
             var listings = await _httpClient
-                .GetFromJsonAsync<List<ProfileListing>>("api/listings");
+                .GetFromJsonAsync<List<ProfileListing>>("api/listings?mine=true");
 
             return listings ?? new List<ProfileListing>();
         }
-
         public async Task UpdateListingAsync(ProfileListing listing)
         {
             var request = new
@@ -32,7 +31,11 @@ namespace client.Services
                 price = listing.Price,
                 description = listing.Description,
                 image = listing.Image,
-                status = (int)listing.Status
+                status = (int)listing.Status,
+                category = listing.Category,
+                location = listing.Location,
+                condition = listing.Condition,
+                pickupNote = listing.PickupNote
             };
 
             using var response = await _httpClient.PutAsJsonAsync(
@@ -49,7 +52,11 @@ namespace client.Services
                 price = listing.Price,
                 description = listing.Description,
                 image = listing.Image,
-                status = 1
+                status = 1,
+                category = listing.Category,
+                location = listing.Location,
+                condition = listing.Condition,
+                pickupNote = listing.PickupNote
             };
 
             using var response = await _httpClient.PutAsJsonAsync(
